@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>That Grl Shop — Blog</title>
+<style>
+  :root {
+    --accent: #a9707c;
+    --text: #22252b;
+    --muted: #6b7280;
+    --bg: #ffffff;
+    --card-bg: #ffffff;
+    --border: #ececec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #wb-root { max-width: 640px; margin: 0 auto; padding: 12px 14px 28px; }
+  .wb-heading {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin: 4px 0 14px;
+    color: var(--text);
+  }
+  .wb-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+    scrollbar-width: none;
+  }
+  .wb-tabs::-webkit-scrollbar { display: none; }
+  .wb-tab {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .wb-tab.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  a.wb-card-link { text-decoration: none; color: inherit; display: block; }
+
+  /* ---------- List view ---------- */
+  .wb-list { display: flex; flex-direction: column; }
+  .wb-list .wb-card {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 0;
+  }
+  .wb-list .wb-card img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: #f2f2f2;
+    display: block;
+  }
+  .wb-list .wb-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 19px;
+    line-height: 1.3;
+    font-weight: 700;
+    margin: 14px 0 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .wb-list .wb-excerpt {
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #3a3d44;
+    margin: 0 0 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ---------- Carousel view (shared by lg/sm) ---------- */
+  .wb-carousel {
+    display: flex;
+    overflow-x: auto;
+    gap: 12px;
+    padding: 4px 4px 14px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .wb-carousel::-webkit-scrollbar { display: none; }
+  .wb-carousel .wb-card {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    background: var(--card-bg);
+  }
+  .wb-carousel.wb-size-lg .wb-card { width: 78%; }
+  .wb-carousel.wb-size-sm .wb-card { width: 46%; }
+  .wb-carousel .wb-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: #f2f2f2;
+    display: block;
+  }
+  .wb-carousel.wb-size-sm .wb-card img { aspect-ratio: 1 / 1; }
+  .wb-carousel .wb-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 10px 0 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .wb-carousel.wb-size-sm .wb-title { font-size: 13.5px; }
+
+  /* ---------- Stats row (shared) ---------- */
+  .wb-stats { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
+  .wb-stat { display: inline-flex; align-items: center; gap: 5px; }
+  .wb-stat svg { width: 15px; height: 15px; flex: none; }
+
+  /* ---------- See all posts button ---------- */
+  .wb-more-wrap { display: flex; justify-content: center; margin-top: 18px; }
+  .wb-more-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 28px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .wb-more-btn:disabled { opacity: .6; }
+
+  /* ---------- Loading / empty / error ---------- */
+  .wb-skel { background: #f0f0f0; border-radius: var(--radius); animation: wb-pulse 1.2s ease-in-out infinite; }
+  @keyframes wb-pulse { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+  .wb-msg { text-align: center; color: var(--muted); font-size: 14px; padding: 30px 10px; }
+</style>
+</head>
+<body>
+<div id="wb-root"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(window.location.search);
+
+  var CONFIG = {
+    endpoint: params.get("endpoint") || "https://www.thatgrlshop.com/_functions",
+    view: params.get("view") || "list",          // "list" | "carousel"
+    size: params.get("size") || "lg",             // carousel only: "lg" | "sm"
+    category: params.get("category") || "",       // categoryId, optional
+    limit: parseInt(params.get("limit"), 10) || (params.get("view") === "carousel" ? 10 : 6),
+    title: params.get("title") || "",
+    tabs: params.get("tabs") === "1",
+    accent: params.get("accent") || ""
+  };
+
+  if (CONFIG.accent) {
+    document.documentElement.style.setProperty("--accent", "#" + CONFIG.accent.replace(/^#/, ""));
+  }
+
+  var root = document.getElementById("wb-root");
+
+  var HEART_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20.5s-7.5-4.6-10-9.3C.4 7.8 2 4.5 5.3 4A5 5 0 0 1 12 6.5 5 5 0 0 1 18.7 4C22 4.5 23.6 7.8 22 11.2 19.5 15.9 12 20.5 12 20.5Z"/></svg>';
+  var EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+  function formatCount(n) {
+    n = Number(n) || 0;
+    if (n < 1000) return String(n);
+    var v = n / 1000;
+    return (v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, "")) + "k";
+  }
+
+  function el(tag, className, html) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+
+  function buildStatsRow(post) {
+    var stats = el("div", "wb-stats");
+    var heart = el("span", "wb-stat", HEART_SVG + "<span>" + formatCount(post.likes) + "</span>");
+    var eye = el("span", "wb-stat", EYE_SVG + "<span>" + formatCount(post.views) + "</span>");
+    stats.appendChild(heart);
+    stats.appendChild(eye);
+    return stats;
+  }
+
+  function buildCard(post, mode) {
+    // The anchor itself is the flex/layout item (carousel relies on flexing
+    // and sizing the direct child of .wb-carousel), so card + link are the
+    // same element rather than link > card.
+    var link = el("a", "wb-card-link wb-card");
+    link.href = post.url || "#";
+    link.target = "_top";
+    link.rel = "noopener";
+
+    if (post.image) {
+      var img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = "";
+      img.src = post.image;
+      link.appendChild(img);
+    } else {
+      var skel = el("div", "wb-skel");
+      skel.style.aspectRatio = mode === "carousel" ? "4/3" : "16/10";
+      link.appendChild(skel);
+    }
+
+    var title = el("div", "wb-title");
+    title.textContent = post.title || "";
+    link.appendChild(title);
+
+    if (mode === "list" && post.excerpt) {
+      var excerpt = el("div", "wb-excerpt");
+      excerpt.textContent = post.excerpt;
+      link.appendChild(excerpt);
+    }
+
+    link.appendChild(buildStatsRow(post));
+    return link;
+  }
+
+  function fetchPosts(categoryId, limit, offset) {
+    var url = CONFIG.endpoint + "/blogPosts?limit=" + encodeURIComponent(limit) + "&offset=" + encodeURIComponent(offset);
+    if (categoryId) url += "&categoryId=" + encodeURIComponent(categoryId);
+    return fetch(url, { credentials: "omit" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function fetchCategories() {
+    return fetch(CONFIG.endpoint + "/blogCategories", { credentials: "omit" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function renderError(container, msg) {
+    container.appendChild(el("div", "wb-msg", msg || "Impossibile caricare i post al momento."));
+  }
+
+  function renderSkeletons(container, count, mode) {
+    var wrap = mode === "carousel" ? el("div", "wb-carousel wb-size-" + CONFIG.size) : el("div", "wb-list");
+    for (var i = 0; i < count; i++) {
+      var s = el("div", "wb-skel");
+      s.style.height = mode === "carousel" ? "220px" : "260px";
+      s.style.flex = mode === "carousel" ? (CONFIG.size === "sm" ? "0 0 46%" : "0 0 78%") : "none";
+      s.style.marginBottom = mode === "list" ? "16px" : "0";
+      wrap.appendChild(s);
+    }
+    container.appendChild(wrap);
+    return wrap;
+  }
+
+  function initList() {
+    if (CONFIG.title) root.appendChild(el("div", "wb-heading", "")).textContent = CONFIG.title;
+
+    var activeCategory = CONFIG.category;
+    var tabsWrap = null;
+
+    if (CONFIG.tabs) {
+      tabsWrap = el("div", "wb-tabs");
+      root.appendChild(tabsWrap);
+      fetchCategories()
+        .then(function (data) {
+          var all = el("div", "wb-tab" + (activeCategory ? "" : " is-active"), "Tutti");
+          all.addEventListener("click", function () { switchCategory("", all); });
+          tabsWrap.appendChild(all);
+          (data.categories || []).forEach(function (cat) {
+            var tab = el("div", "wb-tab" + (activeCategory === cat.id ? " is-active" : ""), cat.title);
+            tab.addEventListener("click", function () { switchCategory(cat.id, tab); });
+            tabsWrap.appendChild(tab);
+          });
+        })
+        .catch(function () { /* tabs are optional; ignore failures */ });
+    }
+
+    var listWrap = el("div", "wb-list");
+    root.appendChild(listWrap);
+    var moreWrap = el("div", "wb-more-wrap");
+    root.appendChild(moreWrap);
+
+    var offset = 0;
+    var loading = false;
+
+    function switchCategory(catId, tabEl) {
+      if (loading) return;
+      activeCategory = catId;
+      offset = 0;
+      listWrap.innerHTML = "";
+      moreWrap.innerHTML = "";
+      if (tabsWrap) {
+        Array.prototype.forEach.call(tabsWrap.children, function (c) { c.classList.remove("is-active"); });
+        if (tabEl) tabEl.classList.add("is-active");
+      }
+      loadPage();
+    }
+
+    function loadPage() {
+      loading = true;
+      var skel = renderSkeletons(listWrap, Math.min(CONFIG.limit, 3), "list");
+      fetchPosts(activeCategory, CONFIG.limit, offset)
+        .then(function (data) {
+          listWrap.removeChild(skel);
+          (data.posts || []).forEach(function (post) {
+            listWrap.appendChild(buildCard(post, "list"));
+          });
+          offset += (data.posts || []).length;
+          moreWrap.innerHTML = "";
+          if (data.hasMore && (data.posts || []).length > 0) {
+            var btn = el("button", "wb-more-btn", "See All Posts");
+            btn.addEventListener("click", function () {
+              btn.disabled = true;
+              btn.textContent = "Caricamento…";
+              loadPage();
+            });
+            moreWrap.appendChild(btn);
+          }
+          if (offset === 0) {
+            listWrap.appendChild(el("div", "wb-msg", "Nessun post trovato."));
+          }
+        })
+        .catch(function () {
+          listWrap.removeChild(skel);
+          renderError(listWrap);
+        })
+        .finally(function () { loading = false; });
+    }
+
+    loadPage();
+  }
+
+  function initCarousel() {
+    if (CONFIG.title) root.appendChild(el("div", "wb-heading", "")).textContent = CONFIG.title;
+
+    var skel = renderSkeletons(root, CONFIG.size === "sm" ? 4 : 3, "carousel");
+
+    fetchPosts(CONFIG.category, CONFIG.limit, 0)
+      .then(function (data) {
+        root.removeChild(skel);
+        var list = data.posts || [];
+        if (list.length === 0) {
+          root.appendChild(el("div", "wb-msg", "Nessun post trovato."));
+          return;
+        }
+        var track = el("div", "wb-carousel wb-size-" + CONFIG.size);
+        list.forEach(function (post) {
+          track.appendChild(buildCard(post, "carousel"));
+        });
+        root.appendChild(track);
+      })
+      .catch(function () {
+        root.removeChild(skel);
+        renderError(root);
+      });
+  }
+
+  if (CONFIG.view === "carousel") {
+    initCarousel();
+  } else {
+    initList();
+  }
+})();
+</script>
+</body>
+</html>
