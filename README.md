@@ -1,3 +1,10 @@
+## Meditazione Timer A.C.D.
+
+Static web app for guided multi-phase meditation, in [`meditazione-timer-acd/`](meditazione-timer-acd/).
+See that folder's README for details and the GitHub Pages URL.
+
+---
+
 # Wix Blog widget for the branded app (iOS fix)
 
 The native Wix Blog widget doesn't render inside the branded app's iOS webview
